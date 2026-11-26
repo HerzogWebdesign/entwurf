@@ -145,7 +145,8 @@
       blocks.push({el:b,f:b.querySelector('.mf'),sh:b.querySelector('.msh'),svg:svg,st:st.map(function(pa){var l=pa.getTotalLength();pa.style.strokeDasharray=l;return {el:pa,L:l}}),d:i*.04});
     });lastP=-1;
   }
-  function prog(){if(still)return 1;if(fest!==null)return fest;var R=sec.getBoundingClientRect(),run=R.height-innerHeight;return run>0?Math.max(0,Math.min(1,-R.top/run)):1}
+  var DAUER=7000,t0=null,lauf=false;
+  function prog(){if(still)return 1;if(fest!==null)return fest;if(t0===null)return 0;return Math.min(1,(performance.now()-t0)/DAUER)}
   function draw(){
     var p=prog();if(Math.abs(p-lastP)<.0005)return;lastP=p;
     var tilt=sm(.55,.95,p);
@@ -159,11 +160,11 @@
       b.el.classList.toggle('flach',vor<.02);
     }
   }
-  /* nur rechnen, wenn gescrollt wird und der Abschnitt sichtbar ist */
-  var sichtbar=true,geplant=false;
-  function plane(){if(!sichtbar||geplant)return;geplant=true;requestAnimationFrame(function(){geplant=false;draw()})}
-  if('IntersectionObserver' in window)new IntersectionObserver(function(e){sichtbar=e[0].isIntersecting;if(sichtbar){lastP=-1;plane()}}).observe(sec);
-  addEventListener('scroll',plane,{passive:true});
+  /* läuft von selbst ab, sobald der Abschnitt gut zur Hälfte im Bild ist – einmal pro Seitenaufruf */
+  function schleife(){draw();if(!still&&fest===null&&prog()<1)requestAnimationFrame(schleife);else lauf=false}
+  function start(){if(t0===null)t0=performance.now();if(!lauf){lauf=true;requestAnimationFrame(schleife)}}
+  function plane(){lastP=-1;requestAnimationFrame(draw)}
+  if('IntersectionObserver' in window)new IntersectionObserver(function(e){if(e[0].isIntersecting)start()},{threshold:.45}).observe(sec);else start();
   function setStill(v){still=v;sec.classList.toggle('ruhig',v);btn.textContent=v?'Bewegung an':'Bewegung aus';btn.setAttribute('aria-pressed',v?'true':'false');try{localStorage.setItem('hw-bewegung',v?'aus':'an')}catch(e){}lastP=-1;if(typeof plane==='function')plane()}
   btn.addEventListener('click',function(){setStill(!still)});
   addEventListener('resize',function(){build();plane()});build();setStill(still);if(fest!==null)sec.classList.add('fest');
